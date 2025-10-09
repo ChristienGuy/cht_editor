@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Reorder, useMotionValue } from "motion/react";
+import { useEffect, useState } from "react";
+import { Reorder, useDragControls, useMotionValue } from "motion/react";
 import type { Route } from "./+types/home";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
@@ -17,7 +17,17 @@ import {
 } from "~/components/ui/dialog";
 import { toast } from "sonner";
 import { Textarea } from "~/components/ui/textarea";
-import { ScrollArea } from "~/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "~/components/ui/scroll-area";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarSeparator,
+  MenubarShortcut,
+  MenubarTrigger,
+} from "~/components/ui/menubar";
+import { GripVerticalIcon } from "lucide-react";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -159,43 +169,108 @@ function parseChtFile(file: File): Promise<ChtFile> {
 }
 
 function CheatItem({
-  onClick,
+  onSetCheat,
   cheat,
-  onCheckedChange,
+  index,
 }: {
+  onSetCheat: (cheat: Cheat) => void;
   cheat: Cheat;
-  onCheckedChange: (enabled: boolean) => void;
-  onClick: () => void;
+  index: number;
 }) {
-  const y = useMotionValue(0);
+  const controls = useDragControls();
+  const [editing, setIsEditing] = useState({
+    description: false,
+    code: false,
+  });
+
+  // Add a keyboard listener to handler the enter or escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter") {
+        handleBlur();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const handleDoubleClick = (type: "description" | "code") => {
+    if (editing.description || editing.code) return;
+
+    if (type === "description") {
+      setIsEditing({ code: false, description: true });
+    } else {
+      setIsEditing({ code: true, description: false });
+    }
+  };
+
+  const handleBlur = () => {
+    setIsEditing({ code: false, description: false });
+  };
 
   return (
     <Reorder.Item
-      tabIndex={0}
-      drag
       value={cheat}
-      className={cn("bg-white/50 rounded-xl cursor-grab backdrop-blur-lg")}
-      style={{ y }}
-      whileDrag={{
-        scale: 1.01,
-        boxShadow:
-          "0 4px 6px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 2px 4px -2px var(--tw-shadow-color, rgb(0 0 0 / 0.1))",
-        cursor: "grabbing",
-      }}
+      dragControls={controls}
+      dragListener={false}
+      className="group flex gap-2 items-center"
     >
       <button
-        className="w-full h-full px-2 py-1 flex items-start justify-between gap-2 text-left"
-        onClick={onClick}
+        className="transition duration-200 cursor-grab opacity-0 scale-50 blur-[3px] group-hover:opacity-100 group-hover:scale-100 group-hover:blur-none"
+        onPointerDown={(e) => controls.start(e)}
       >
-        <div className="flex flex-col gap-2">
-          <span>{cheat.description}</span>
-        </div>
+        <GripVerticalIcon className="text-gray-600" size={18} />
       </button>
+      <pre className="flex flex-col text-md">
+        {editing.description ? (
+          <div className="flex gap-2">
+            <Label htmlFor="description">cheat{index}_desc =</Label>
+            <Input
+              autoFocus
+              className="w-full text-inherit"
+              value={cheat.description}
+              onChange={(e) =>
+                onSetCheat({ ...cheat, description: e.target.value })
+              }
+              onBlur={handleBlur}
+            />
+          </div>
+        ) : (
+          <span
+            onDoubleClick={() => handleDoubleClick("description")}
+            onBlur={handleBlur}
+          >
+            cheat{index}_desc = "{cheat.description}"
+          </span>
+        )}
+        {editing.code ? (
+          <div className="flex gap-2">
+            <Label htmlFor="code">cheat{index}_code =</Label>
+            <Input
+              autoFocus
+              value={cheat.code}
+              onChange={(e) => onSetCheat({ ...cheat, code: e.target.value })}
+              onBlur={handleBlur}
+            />
+          </div>
+        ) : (
+          <span
+            onDoubleClick={() => handleDoubleClick("code")}
+            onBlur={handleBlur}
+          >
+            cheat{index}_code = "{serializeCode(cheat.code)}"
+          </span>
+        )}
+        <span>
+          cheat{index}_enable = {cheat.enabled ? "true" : "false"}
+        </span>
+      </pre>
     </Reorder.Item>
   );
 }
 export default function Home() {
-  const [selectedCheat, setSelectedCheat] = useState<Cheat | null>(null);
   const [chtFile, setChtFile] = useState<ChtFile | null>(null);
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -212,17 +287,6 @@ export default function Home() {
     setChtFile({
       ...chtFile,
       cheats: newOrder,
-    });
-  };
-
-  const handleCheckedChange = (cheat: Cheat, enabled: boolean) => {
-    if (!chtFile) return;
-
-    setChtFile({
-      ...chtFile,
-      cheats: chtFile.cheats.map((c) =>
-        c.description === cheat.description ? { ...c, enabled } : c
-      ),
     });
   };
 
@@ -243,8 +307,16 @@ export default function Home() {
         cheats: [...prevChtFile.cheats, newCheat],
       };
     });
+  };
 
-    setSelectedCheat(newCheat);
+  const handleSetCheat = (cheat: Cheat) => {
+    setChtFile((prevChtFile) => {
+      if (!prevChtFile) return null;
+      return {
+        ...prevChtFile,
+        cheats: prevChtFile.cheats.map((c) => (c.id === cheat.id ? cheat : c)),
+      };
+    });
   };
 
   const handleDownload = () => {
@@ -268,104 +340,56 @@ export default function Home() {
   };
 
   return (
-    <div className="p-4 flex flex-col gap-8 h-screen">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="file">Upload File</Label>
-        <Input type="file" id="file" onChange={handleFileChange} />
-      </div>
+    <div className="p-2 gap-4 flex flex-col">
+      <Menubar>
+        <MenubarMenu>
+          <MenubarTrigger>File</MenubarTrigger>
+          <MenubarContent>
+            <MenubarItem onClick={handleDownload}>Download</MenubarItem>
+            <MenubarItem onClick={handleCopyToClipboard}>
+              Copy to clipboard
+            </MenubarItem>
+            <MenubarItem>Add new file</MenubarItem>
+            <MenubarItem onClick={handleNewCheat}>Add new cheat</MenubarItem>
+          </MenubarContent>
+        </MenubarMenu>
+      </Menubar>
+      {chtFile === null && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="file">Upload File</Label>
+          <Input
+            className="cursor-pointer hover:bg-gray-50"
+            type="file"
+            id="file"
+            onChange={handleFileChange}
+          />
+        </div>
+      )}
 
       {chtFile && (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_4fr] gap-4 overflow-auto">
-            <div className="flex flex-col gap-4 overflow-auto">
-              <Button onClick={handleNewCheat}>New cheat</Button>
-              <ScrollArea className="overflow-auto px-2" type="auto">
+        <div className="flex flex-col gap-4">
+          <code className="bg-gray-200 rounded-xl overflow-clip">
+            <ScrollArea type="auto">
+              <div className="py-8 px-4">
                 <Reorder.Group
-                  className="flex flex-col gap-4"
+                  className="flex flex-col gap-6 pr-4"
                   values={chtFile.cheats}
                   onReorder={handleReorder}
                 >
                   {chtFile.cheats.map((cheat, index) => (
                     <CheatItem
-                      onClick={() => {
-                        setSelectedCheat(cheat);
-                      }}
-                      cheat={cheat}
+                      onSetCheat={handleSetCheat}
                       key={cheat.id}
-                      onCheckedChange={(enabled) =>
-                        handleCheckedChange(cheat, enabled)
-                      }
+                      cheat={cheat}
+                      index={index}
                     />
                   ))}
                 </Reorder.Group>
-              </ScrollArea>
-            </div>
-            <div className="flex flex-col gap-4 overflow-auto">
-              <form className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Input
-                    id="description"
-                    value={
-                      chtFile.cheats.find(
-                        (cheat) => cheat.id === selectedCheat?.id
-                      )?.description
-                    }
-                    onChange={(e) => {
-                      setChtFile((chtFile) => {
-                        if (!chtFile) return null;
-
-                        return {
-                          ...chtFile,
-                          cheats: chtFile.cheats.map((cheat) =>
-                            cheat.id === selectedCheat?.id
-                              ? { ...cheat, description: e.target.value }
-                              : cheat
-                          ),
-                        };
-                      });
-                    }}
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="code">Code</Label>
-                  <Textarea
-                    id="code"
-                    value={
-                      chtFile.cheats.find(
-                        (cheat) => cheat.id === selectedCheat?.id
-                      )?.code
-                    }
-                    onChange={(e) => {
-                      setChtFile((chtFile) => {
-                        if (!chtFile) return null;
-
-                        return {
-                          ...chtFile,
-                          cheats: chtFile.cheats.map((cheat) =>
-                            cheat.id === selectedCheat?.id
-                              ? { ...cheat, code: e.target.value }
-                              : cheat
-                          ),
-                        };
-                      });
-                    }}
-                  />
-                </div>
-              </form>
-              <code className="bg-gray-100 py-4 rounded-xl flex flex-col gap-2 overflow-auto">
-                <pre className="text-sm text-gray-700 px-4">{chtFile.name}</pre>
-                <ScrollArea className="h-full w-full overflow-auto px-4">
-                  <pre>{serializeChtFile(chtFile)}</pre>
-                </ScrollArea>
-              </code>
-            </div>
-          </div>
-          <div className="flex col-span-2 justify-end gap-2">
-            <Button onClick={handleDownload}>Download</Button>
-            <Button onClick={handleCopyToClipboard}>Copy to clipboard</Button>
-          </div>
-        </>
+              </div>
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+          </code>
+        </div>
       )}
     </div>
   );
