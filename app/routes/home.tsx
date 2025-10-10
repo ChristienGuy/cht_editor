@@ -168,6 +168,19 @@ function parseChtFile(file: File): Promise<ChtFile> {
   });
 }
 
+function CheatItemInput(props: React.ComponentProps<"input">) {
+  return (
+    <input
+      className="rounded-[2px] outline w-content outline-offset-6 field-sizing-content"
+      {...props}
+    />
+  );
+}
+
+function CheatItemValue(props: React.ComponentProps<"span">) {
+  return <span className="p-2 -ml-2 rounded-md hover:outline" {...props} />;
+}
+
 function CheatItem({
   onSetCheat,
   cheat,
@@ -223,35 +236,44 @@ function CheatItem({
       >
         <GripVerticalIcon className="text-gray-600" size={18} />
       </button>
-      <pre className="flex flex-col text-md">
+      <pre className="flex flex-col gap-2 text-md w-full">
         {editing.description ? (
-          <div className="flex gap-2">
-            <Label htmlFor="description">cheat{index}_desc =</Label>
-            <Input
+          <span className="flex gap-2">
+            <label htmlFor="description">cheat{index}_desc =</label>
+            <CheatItemInput
               autoFocus
-              className="w-full text-inherit"
-              value={cheat.description}
+              className="rounded-[2px] outline w-content outline-offset-6 field-sizing-content"
+              value={`"${cheat.description}"`}
               onChange={(e) =>
-                onSetCheat({ ...cheat, description: e.target.value })
+                onSetCheat({
+                  ...cheat,
+                  description: e.target.value.replace(/^"|"$/g, ""),
+                })
               }
               onBlur={handleBlur}
             />
-          </div>
+          </span>
         ) : (
           <span
             onDoubleClick={() => handleDoubleClick("description")}
             onBlur={handleBlur}
           >
-            cheat{index}_desc = "{cheat.description}"
+            cheat{index}_desc ={" "}
+            <CheatItemValue>"{cheat.description}"</CheatItemValue>
           </span>
         )}
         {editing.code ? (
           <div className="flex gap-2">
-            <Label htmlFor="code">cheat{index}_code =</Label>
-            <Input
+            <label htmlFor="code">cheat{index}_code =</label>
+            <CheatItemInput
               autoFocus
-              value={cheat.code}
-              onChange={(e) => onSetCheat({ ...cheat, code: e.target.value })}
+              value={`"${cheat.code}"`}
+              onChange={(e) =>
+                onSetCheat({
+                  ...cheat,
+                  code: e.target.value.replace(/^"|"$/g, ""),
+                })
+              }
               onBlur={handleBlur}
             />
           </div>
@@ -260,7 +282,8 @@ function CheatItem({
             onDoubleClick={() => handleDoubleClick("code")}
             onBlur={handleBlur}
           >
-            cheat{index}_code = "{serializeCode(cheat.code)}"
+            cheat{index}_code ={" "}
+            <CheatItemValue>"{serializeCode(cheat.code)}"</CheatItemValue>
           </span>
         )}
         <span>
