@@ -215,7 +215,7 @@ function CheatItem({
       value={cheat}
       dragControls={controls}
       dragListener={false}
-      className="group flex gap-2 items-center"
+      className="group flex gap-2 items-center bg-gray-200/10 backdrop-blur-[3px]"
     >
       <button
         className="transition duration-200 cursor-grab opacity-0 scale-50 blur-[3px] group-hover:opacity-100 group-hover:scale-100 group-hover:blur-none"
