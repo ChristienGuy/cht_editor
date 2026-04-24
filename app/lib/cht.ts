@@ -7,7 +7,6 @@ export type Cheat = {
 
 export type ChtFile = {
   name: string;
-  cheatsCount: number;
   cheats: Cheat[];
 };
 
@@ -18,7 +17,7 @@ export function serializeCode(code: string): string {
 }
 
 export function serializeChtFile(chtFile: ChtFile): string {
-  return `cheats = ${chtFile.cheatsCount}
+  return `cheats = ${chtFile.cheats.length}
 ${chtFile.cheats
   .map(
     (cheat, index) => `
@@ -100,9 +99,10 @@ export function parseChtFile(file: File): Promise<ChtFile> {
 function parseChtText(text: string, name: string): ChtFile {
   const lines = text.split("\n");
 
+  // Validate the `cheats = N` header exists so we fail early on non-.cht
+  // input. The count itself is derived from cheats.length at serialize time.
   const header = lines[0]?.split(" = ")[1];
-  const cheatsCount = header !== undefined ? parseInt(header, 10) : NaN;
-  if (!Number.isFinite(cheatsCount)) {
+  if (header === undefined || !Number.isFinite(parseInt(header, 10))) {
     throw new Error(
       `Invalid .cht file: missing or unreadable "cheats = N" header`
     );
@@ -136,5 +136,5 @@ function parseChtText(text: string, name: string): ChtFile {
     i += 3;
   }
 
-  return { name, cheatsCount, cheats };
+  return { name, cheats };
 }

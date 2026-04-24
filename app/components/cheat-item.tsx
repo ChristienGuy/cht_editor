@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Reorder, useDragControls } from "motion/react";
 import { GripVerticalIcon, Trash2Icon } from "lucide-react";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -22,21 +22,26 @@ function CheatItemCode({
   editing,
   index,
   cheat,
+  inputId,
   onSetCheat,
-  handleBlur,
+  handleCommit,
   handleDoubleClick,
+  handleKeyDown,
 }: {
   editing: boolean;
   index: number;
   cheat: Cheat;
+  inputId: string;
   onSetCheat: (cheat: Cheat) => void;
-  handleBlur: () => void;
+  handleCommit: () => void;
   handleDoubleClick: (type: "code" | "description") => void;
+  handleKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return editing ? (
     <div className="flex gap-2">
-      <label htmlFor="code">cheat{index}_code =</label>
+      <label htmlFor={inputId}>cheat{index}_code =</label>
       <CheatItemInput
+        id={inputId}
         autoFocus
         value={`"${cheat.code}"`}
         onChange={(e) =>
@@ -45,11 +50,12 @@ function CheatItemCode({
             code: e.target.value.replace(/^"|"$/g, ""),
           })
         }
-        onBlur={handleBlur}
+        onBlur={handleCommit}
+        onKeyDown={handleKeyDown}
       />
     </div>
   ) : (
-    <span onDoubleClick={() => handleDoubleClick("code")} onBlur={handleBlur}>
+    <span onDoubleClick={() => handleDoubleClick("code")}>
       cheat{index}_code ={" "}
       <CheatItemValue>"{serializeCode(cheat.code)}"</CheatItemValue>
     </span>
@@ -72,32 +78,43 @@ export function CheatItem({
     description: false,
     code: false,
   });
+  // Snapshot the field value when edit mode opens so Escape can revert it.
+  const originalValue = useRef("");
 
-  // Add a keyboard listener to handler the enter or escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        handleBlur();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
+  const descInputId = `cheat-${cheat.id}-desc`;
+  const codeInputId = `cheat-${cheat.id}-code`;
 
   const handleDoubleClick = (type: "description" | "code") => {
     if (editing.description || editing.code) return;
 
-    if (type === "description") {
-      setIsEditing({ code: false, description: true });
-    } else {
-      setIsEditing({ code: true, description: false });
-    }
+    originalValue.current = type === "description" ? cheat.description : cheat.code;
+    setIsEditing({
+      description: type === "description",
+      code: type === "code",
+    });
   };
 
-  const handleBlur = () => {
+  const handleCommit = () => {
     setIsEditing({ code: false, description: false });
+  };
+
+  const handleCancel = () => {
+    if (editing.description) {
+      onSetCheat({ ...cheat, description: originalValue.current });
+    } else if (editing.code) {
+      onSetCheat({ ...cheat, code: originalValue.current });
+    }
+    setIsEditing({ code: false, description: false });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleCommit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      handleCancel();
+    }
   };
 
   return (
@@ -126,10 +143,10 @@ export function CheatItem({
       <pre className="flex flex-col gap-2 text-md w-full">
         {editing.description ? (
           <span className="flex gap-2">
-            <label htmlFor="description">cheat{index}_desc =</label>
+            <label htmlFor={descInputId}>cheat{index}_desc =</label>
             <CheatItemInput
+              id={descInputId}
               autoFocus
-              className="rounded-[2px] outline w-content outline-offset-6 field-sizing-content"
               value={`"${cheat.description}"`}
               onChange={(e) =>
                 onSetCheat({
@@ -137,14 +154,12 @@ export function CheatItem({
                   description: e.target.value.replace(/^"|"$/g, ""),
                 })
               }
-              onBlur={handleBlur}
+              onBlur={handleCommit}
+              onKeyDown={handleKeyDown}
             />
           </span>
         ) : (
-          <span
-            onDoubleClick={() => handleDoubleClick("description")}
-            onBlur={handleBlur}
-          >
+          <span onDoubleClick={() => handleDoubleClick("description")}>
             cheat{index}_desc ={" "}
             <CheatItemValue>"{cheat.description}"</CheatItemValue>
           </span>
@@ -153,9 +168,11 @@ export function CheatItem({
           editing={editing.code}
           index={index}
           cheat={cheat}
+          inputId={codeInputId}
           onSetCheat={onSetCheat}
-          handleBlur={handleBlur}
+          handleCommit={handleCommit}
           handleDoubleClick={handleDoubleClick}
+          handleKeyDown={handleKeyDown}
         />
         <span className="flex items-center gap-2">
           cheat{index}_enable ={" "}

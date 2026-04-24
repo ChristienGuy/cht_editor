@@ -61,7 +61,6 @@ export default function Home() {
 
       return {
         ...prevChtFile,
-        cheatsCount: prevChtFile.cheatsCount + 1,
         cheats: [...prevChtFile.cheats, newCheat],
       };
     });
@@ -82,7 +81,6 @@ export default function Home() {
       if (!prevChtFile) return null;
       return {
         ...prevChtFile,
-        cheatsCount: prevChtFile.cheatsCount - 1,
         cheats: prevChtFile.cheats.filter((c) => c.id !== cheatId),
       };
     });
