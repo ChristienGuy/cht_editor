@@ -67,62 +67,74 @@ export function parseCode(code: string): string {
   return result.replace(/\n$/, "");
 }
 
+// The input file has a header line `cheats = N`, followed by N cheat
+// blocks. Each block is preceded by a blank line and contains three
+// `key = value` lines in order: description, code, enable.
+//
+// cheat0_desc = "..."
+// cheat0_code = "..."
+// cheat0_enable = false
+//
+// cheat1_desc = "..."
+// cheat1_code = "..."
+// cheat1_enable = true
 export function parseChtFile(file: File): Promise<ChtFile> {
-  // The input file will have a first line that has the count of cheats
-  // e.g cheats = 74
-  // Then the file will have 74 lines of cheats
-  // Each cheat will be grouped by empty lines before and after it
-  // The file can have a mix of code breaker and action replay/game shark codes
-  // The file can have a mix of single line and multi line codes
-  // The file can have a mix of enabled and disabled codes
-  // The file will not have a trailing new line
-  // e.g
-  // cheat0_desc = "..."
-  // cheat0_code = "..."
-  // cheat0_enable = false
-  //
-  // cheat1_desc = "..."
-  // cheat1_code = "..."
-  // cheat1_enable = true
-  // ...
-  const reader = new FileReader();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
 
-  const chtFile: ChtFile = {
-    name: file.name,
-    cheatsCount: 0,
-    cheats: [],
-  };
+    reader.onerror = () =>
+      reject(new Error(`Failed to read ${file.name}`));
 
-  return new Promise((resolve) => {
     reader.onload = () => {
-      const text = reader.result as string;
-
-      const lines = text.split("\n");
-
-      const cheatsCount = parseInt(lines[0].split(" = ")[1]);
-      const cheats: Cheat[] = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const line = lines[i];
-
-        if (line === "") {
-          cheats.push({
-            id: crypto.randomUUID(),
-            description: lines[i + 1].split(" = ")[1].replace(/^"|"$/g, ""),
-            code: parseCode(lines[i + 2].split(" = ")[1].replace(/^"|"$/g, "")),
-            enabled: lines[i + 3].split(" = ")[1] === "true",
-          });
-
-          i += 3;
-        }
+      try {
+        resolve(parseChtText(String(reader.result), file.name));
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
       }
-
-      chtFile.cheats = cheats;
-      chtFile.cheatsCount = cheatsCount;
-
-      resolve(chtFile);
     };
 
     reader.readAsText(file);
   });
+}
+
+function parseChtText(text: string, name: string): ChtFile {
+  const lines = text.split("\n");
+
+  const header = lines[0]?.split(" = ")[1];
+  const cheatsCount = header !== undefined ? parseInt(header, 10) : NaN;
+  if (!Number.isFinite(cheatsCount)) {
+    throw new Error(
+      `Invalid .cht file: missing or unreadable "cheats = N" header`
+    );
+  }
+
+  const cheats: Cheat[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i] !== "") continue;
+
+    const descValue = lines[i + 1]?.split(" = ")[1];
+    const codeValue = lines[i + 2]?.split(" = ")[1];
+    const enableValue = lines[i + 3]?.split(" = ")[1];
+
+    if (
+      descValue === undefined ||
+      codeValue === undefined ||
+      enableValue === undefined
+    ) {
+      throw new Error(
+        `Malformed .cht file: truncated or missing cheat block near line ${i + 1}`
+      );
+    }
+
+    cheats.push({
+      id: crypto.randomUUID(),
+      description: descValue.replace(/^"|"$/g, ""),
+      code: parseCode(codeValue.replace(/^"|"$/g, "")),
+      enabled: enableValue === "true",
+    });
+
+    i += 3;
+  }
+
+  return { name, cheatsCount, cheats };
 }

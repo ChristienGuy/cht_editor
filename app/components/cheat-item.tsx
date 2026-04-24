@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 import { Reorder, useDragControls } from "motion/react";
-import { GripVerticalIcon } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "~/components/ui/dialog";
+import { GripVerticalIcon, Trash2Icon } from "lucide-react";
+import { Checkbox } from "~/components/ui/checkbox";
 import type { Cheat } from "~/lib/cht";
 import { serializeCode } from "~/lib/cht";
 
@@ -54,18 +47,6 @@ function CheatItemCode({
         }
         onBlur={handleBlur}
       />
-      <Dialog>
-        <DialogTrigger>Open</DialogTrigger>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Are you absolutely sure?</DialogTitle>
-            <DialogDescription>
-              This action cannot be undone. This will permanently delete your
-              account and remove your data from our servers.
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
     </div>
   ) : (
     <span onDoubleClick={() => handleDoubleClick("code")} onBlur={handleBlur}>
@@ -77,10 +58,12 @@ function CheatItemCode({
 
 export function CheatItem({
   onSetCheat,
+  onDeleteCheat,
   cheat,
   index,
 }: {
   onSetCheat: (cheat: Cheat) => void;
+  onDeleteCheat: (cheatId: string) => void;
   cheat: Cheat;
   index: number;
 }) {
@@ -124,12 +107,22 @@ export function CheatItem({
       dragListener={false}
       className="group flex gap-2 items-center bg-gray-200/10 backdrop-blur-[3px]"
     >
-      <button
-        className="transition duration-200 cursor-grab opacity-0 scale-50 blur-[3px] group-hover:opacity-100 group-hover:scale-100 group-hover:blur-none"
-        onPointerDown={(e) => controls.start(e)}
-      >
-        <GripVerticalIcon className="text-gray-600" size={18} />
-      </button>
+      <div className="flex transition duration-200 opacity-0 scale-50 blur-[3px] group-hover:opacity-100 group-hover:scale-100 group-hover:blur-none">
+        <button
+          className="cursor-grab"
+          onPointerDown={(e) => controls.start(e)}
+          aria-label={`Reorder ${cheat.description}`}
+        >
+          <GripVerticalIcon className="text-gray-600" size={18} />
+        </button>
+        <button
+          className="cursor-pointer text-gray-600 hover:text-red-600"
+          onClick={() => onDeleteCheat(cheat.id)}
+          aria-label={`Delete ${cheat.description}`}
+        >
+          <Trash2Icon size={16} />
+        </button>
+      </div>
       <pre className="flex flex-col gap-2 text-md w-full">
         {editing.description ? (
           <span className="flex gap-2">
@@ -164,8 +157,16 @@ export function CheatItem({
           handleBlur={handleBlur}
           handleDoubleClick={handleDoubleClick}
         />
-        <span>
-          cheat{index}_enable = {cheat.enabled ? "true" : "false"}
+        <span className="flex items-center gap-2">
+          cheat{index}_enable ={" "}
+          <Checkbox
+            checked={cheat.enabled}
+            onCheckedChange={(checked) =>
+              onSetCheat({ ...cheat, enabled: checked === true })
+            }
+            aria-label={`Toggle ${cheat.description}`}
+          />
+          {cheat.enabled ? "true" : "false"}
         </span>
       </pre>
     </Reorder.Item>

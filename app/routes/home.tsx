@@ -27,10 +27,15 @@ export default function Home() {
   const [chtFile, setChtFile] = useState<ChtFile | null>(null);
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (!file) return;
 
-    if (file) {
-      const chtFile = await parseChtFile(file);
-      setChtFile(chtFile);
+    try {
+      const parsed = await parseChtFile(file);
+      setChtFile(parsed);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to read file");
+      // Reset the input so the same file can be retried after fixing it
+      e.target.value = "";
     }
   };
 
@@ -68,6 +73,17 @@ export default function Home() {
       return {
         ...prevChtFile,
         cheats: prevChtFile.cheats.map((c) => (c.id === cheat.id ? cheat : c)),
+      };
+    });
+  };
+
+  const handleDeleteCheat = (cheatId: string) => {
+    setChtFile((prevChtFile) => {
+      if (!prevChtFile) return null;
+      return {
+        ...prevChtFile,
+        cheatsCount: prevChtFile.cheatsCount - 1,
+        cheats: prevChtFile.cheats.filter((c) => c.id !== cheatId),
       };
     });
   };
@@ -132,6 +148,7 @@ export default function Home() {
                   {chtFile.cheats.map((cheat, index) => (
                     <CheatItem
                       onSetCheat={handleSetCheat}
+                      onDeleteCheat={handleDeleteCheat}
                       key={cheat.id}
                       cheat={cheat}
                       index={index}
